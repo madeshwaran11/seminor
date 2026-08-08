@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log correlation — SOC case file</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-0:#0a0c10; --bg-1:#12151c; --bg-2:#181c25; --bg-3:#1f2430;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.14);
+  --tx-0:#edeff3; --tx-1:#a7b0bf; --tx-2:#6b7280;
+  --amber:#ffb454; --amber-dim:#8a6428; --amber-glow:rgba(255,180,84,.18);
+  --teal:#5fd9c4; --teal-dim:#2c5a51;
+  --red:#ff6b6b; --red-dim:#5a2626; --red-glow:rgba(255,107,107,.16);
+  --mono:'JetBrains Mono',monospace; --sans:'Inter',sans-serif;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0; background:var(--bg-0); color:var(--tx-0); font-family:var(--sans);
+  min-height:100vh;
+}
+::selection{background:var(--amber-glow); color:var(--amber);}
+
+/* ---------- shell ---------- */
+.shell{display:flex; min-height:100vh;}
+.sidebar{
+  width:280px; flex:0 0 280px; background:var(--bg-1); border-right:1px solid var(--line);
+  position:sticky; top:0; height:100vh; overflow-y:auto; padding:28px 0 20px;
+}
+.brand{padding:0 24px 22px; border-bottom:1px solid var(--line); margin-bottom:14px;}
+.brand .tag{font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:var(--amber); text-transform:uppercase;}
+.brand h1{font-size:17px; font-weight:600; margin:6px 0 4px; line-height:1.3;}
+.brand p{font-size:12px; color:var(--tx-2); margin:0;}
+
+.navlist{list-style:none; margin:0; padding:0 12px;}
+.navlist li{margin:2px 0;}
+.navlist button{
+  width:100%; text-align:left; background:none; border:none; cursor:pointer;
+  display:flex; align-items:center; gap:11px; padding:9px 12px; border-radius:7px;
+  color:var(--tx-1); font-family:var(--sans); font-size:13.5px; font-weight:500;
+  transition:background .15s, color .15s;
+}
+.navlist button:hover{background:var(--bg-2); color:var(--tx-0);}
+.navlist button.active{background:var(--amber-glow); color:var(--amber);}
+.navlist .idx{
+  font-family:var(--mono); font-size:11px; color:var(--tx-2); width:20px; flex:0 0 20px;
+  border:1px solid var(--line); border-radius:4px; text-align:center; padding:2px 0;
+}
+.navlist button.active .idx{border-color:var(--amber-dim); color:var(--amber);}
+.navlist .sep{margin:14px 24px 8px; font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:var(--tx-2); text-transform:uppercase;}
+
+.main{flex:1; min-width:0; padding:56px 64px 100px; max-width:920px;}
+
+/* ---------- hero / intro ---------- */
+.hero-eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:.14em; color:var(--amber); text-transform:uppercase; margin:0 0 14px;}
+.hero h2{font-size:38px; line-height:1.15; font-weight:700; margin:0 0 18px; max-width:15ch;}
+.hero .lede{font-size:16.5px; line-height:1.7; color:var(--tx-1); max-width:62ch; margin:0 0 36px;}
+
+.pipeline{
+  background:var(--bg-1); border:1px solid var(--line); border-radius:12px;
+  padding:34px 30px 30px; margin:0 0 40px; overflow:hidden;
+}
+.pipeline-label{font-family:var(--mono); font-size:11px; color:var(--tx-2); letter-spacing:.08em; text-transform:uppercase; margin:0 0 22px;}
+.pipeline-row{display:flex; align-items:center; gap:0; position:relative;}
+.plog{
+  font-family:var(--mono); font-size:11px; color:var(--tx-2); background:var(--bg-2);
+  border:1px solid var(--line); border-radius:6px; padding:8px 11px; flex:1; min-width:0;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  animation:pulseLog 4.5s ease-in-out infinite;
+}
+.plog:nth-child(1){animation-delay:0s;}
+.plog:nth-child(3){animation-delay:.5s;}
+.plog:nth-child(5){animation-delay:1s;}
+.plog:nth-child(7){animation-delay:1.5s;}
+@keyframes pulseLog{
+  0%,72%,100%{border-color:var(--line); color:var(--tx-2);}
+  8%,20%{border-color:var(--amber-dim); color:var(--amber); box-shadow:0 0 0 1px var(--amber-glow);}
+}
+.pline{flex:0 0 26px; height:1px; background:linear-gradient(90deg,var(--line),var(--line-strong)); position:relative; overflow:visible;}
+.pline::after{
+  content:''; position:absolute; top:-2px; left:0; width:5px; height:5px; border-radius:50%;
+  background:var(--amber); box-shadow:0 0 8px 2px var(--amber-glow);
+  animation:travel 4.5s ease-in-out infinite;
+}
+.palert{
+  flex:0 0 auto; margin-left:18px; font-family:var(--mono); font-size:11.5px; font-weight:700;
+  color:var(--red); border:1px solid var(--red-dim); background:var(--red-glow);
+  padding:10px 16px; border-radius:6px; letter-spacing:.05em;
+  animation:alertPulse 4.5s ease-in-out infinite;
+}
+@keyframes alertPulse{
+  0%,75%,100%{box-shadow:0 0 0 0 rgba(255,107,107,0);}
+  85%,95%{box-shadow:0 0 0 5px rgba(255,107,107,.12);}
+}
+@keyframes travel{0%,100%{opacity:.4;} 50%{opacity:1;}}
+.pipeline-caption{font-size:12.5px; color:var(--tx-2); margin:20px 0 0; line-height:1.6;}
+
+.defcard{
+  display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:0 0 8px;
+}
+.defbox{background:var(--bg-1); border:1px solid var(--line); border-radius:10px; padding:18px 20px;}
+.defbox h3{font-size:13px; font-weight:600; margin:0 0 8px; color:var(--tx-0); display:flex; align-items:center; gap:8px;}
+.defbox h3 .dot{width:7px; height:7px; border-radius:50%; flex:0 0 7px;}
+.defbox p{font-size:13.5px; line-height:1.65; color:var(--tx-1); margin:0;}
+
+.principles{margin:36px 0 0;}
+.principles h3{font-family:var(--mono); font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--tx-2); margin:0 0 14px; font-weight:500;}
+.plist{display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; margin:0; padding:0; list-style:none;}
+.plist li{
+  font-size:13.5px; color:var(--tx-1); padding:10px 0 10px 18px; border-top:1px solid var(--line);
+  position:relative; line-height:1.5;
+}
+.plist li::before{content:'—'; position:absolute; left:0; color:var(--teal);}
+
+/* ---------- case view ---------- */
+.case{display:none;}
+.case.active{display:block; animation:fadeIn .35s ease;}
+@keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+.case-head{display:flex; align-items:baseline; gap:14px; margin:0 0 6px;}
+.case-num{font-family:var(--mono); font-size:14px; color:var(--amber); font-weight:700;}
+.case-head h2{font-size:29px; font-weight:700; margin:0;}
+.case-what{font-size:15.5px; color:var(--tx-1); line-height:1.7; margin:14px 0 34px; max-width:66ch;}
+
+.section-label{font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--tx-2); margin:0 0 14px; display:flex; align-items:center; gap:10px;}
+.section-label::after{content:''; flex:1; height:1px; background:var(--line);}
+
+.logs{display:flex; flex-direction:column; gap:14px; margin:0 0 38px;}
+.logblock{background:var(--bg-1); border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+.logblock .lb-title{
+  font-family:var(--mono); font-size:11px; color:var(--tx-2); background:var(--bg-2);
+  padding:8px 14px; border-bottom:1px solid var(--line); letter-spacing:.04em;
+}
+.logblock pre{
+  margin:0; padding:14px 16px; font-family:var(--mono); font-size:12.5px; line-height:1.75;
+  color:var(--teal); white-space:pre-wrap; word-break:break-word;
+}
+.logblock pre .field{color:var(--tx-2);}
+
+.flow{margin:0 0 38px; display:flex; flex-direction:column;}
+.fstep{
+  display:flex; align-items:flex-start; gap:16px; position:relative; padding-bottom:26px;
+}
+.fstep:last-child{padding-bottom:0;}
+.fstep .fdot{
+  flex:0 0 30px; width:30px; height:30px; border-radius:50%; background:var(--bg-2);
+  border:1px solid var(--line-strong); display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:12px; color:var(--tx-1); position:relative; z-index:1;
+}
+.fstep:not(:last-child)::before{
+  content:''; position:absolute; left:14.5px; top:30px; bottom:0; width:1px; background:var(--line-strong);
+}
+.fstep .ftext{padding-top:4px; font-size:14.5px; color:var(--tx-1); line-height:1.5;}
+.fstep.final .fdot{background:var(--red-glow); border-color:var(--red-dim); color:var(--red);}
+.fstep.final .ftext{color:var(--red); font-weight:600;}
+
+.conclusion{
+  background:var(--red-glow); border:1px solid var(--red-dim); border-radius:10px;
+  padding:20px 22px; margin:0 0 26px;
+}
+.conclusion .cl-label{font-family:var(--mono); font-size:11px; letter-spacing:.1em; color:var(--red); text-transform:uppercase; margin:0 0 8px;}
+.conclusion p{font-size:15px; color:var(--tx-0); margin:0; line-height:1.6;}
+
+.indicators{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; margin:0 0 10px;}
+.indicators .ind{
+  font-size:13px; color:var(--tx-1); background:var(--bg-1); border:1px solid var(--line);
+  border-radius:8px; padding:11px 14px; display:flex; align-items:center; gap:9px;
+}
+.indicators .ind::before{content:'✓'; color:var(--teal); font-family:var(--mono); font-size:12px;}
+
+.note{
+  font-size:13.5px; color:var(--tx-2); border-left:2px solid var(--amber-dim); padding:4px 0 4px 16px; margin:0 0 30px; line-height:1.6;
+}
+
+.case-nav{display:flex; justify-content:space-between; margin-top:44px; padding-top:22px; border-top:1px solid var(--line);}
+.case-nav button{
+  background:var(--bg-1); border:1px solid var(--line); color:var(--tx-1); font-family:var(--sans);
+  font-size:13px; font-weight:500; padding:10px 16px; border-radius:8px; cursor:pointer;
+  display:flex; align-items:center; gap:8px; transition:border-color .15s, color .15s;
+}
+.case-nav button:hover{border-color:var(--line-strong); color:var(--tx-0);}
+.case-nav button:disabled{opacity:0; pointer-events:none;}
+
+@media (max-width:880px){
+  .shell{flex-direction:column;}
+  .sidebar{position:relative; width:100%; height:auto; flex:none;}
+  .main{padding:36px 22px 80px; max-width:100%;}
+  .defcard{grid-template-columns:1fr;}
+  .plist{grid-template-columns:1fr;}
+  .pipeline-row{flex-wrap:wrap; gap:8px;}
+  .pline{display:none;}
+  .palert{margin-left:0;}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="sidebar">
+    <div class="brand">
+      <div class="tag">SOC field notes</div>
+      <h1>Log correlation</h1>
+      <p>10 attack patterns, traced across the logs that reveal them.</p>
+    </div>
+    <ul class="navlist" id="navlist"></ul>
+  </nav>
+
+  <main class="main">
+
+    <section class="case intro active" id="case-intro">
+      <p class="hero-eyebrow">Start here</p>
+      <h2>What is log correlation?</h2>
+      <p class="lede">Every system keeps its own diary — a firewall, a login screen, an endpoint, a database. Read alone, each entry looks unremarkable: one failed login, one open port, one PowerShell process. Log correlation is the practice of lining those diaries up by time, host, user, and IP, so the sequence they form together tells you what no single entry could.</p>
+
+      <div class="pipeline">
+        <p class="pipeline-label">Raw events → correlated across sources → one alert</p>
+        <div class="pipeline-row">
+          <div class="plog">08:10:01 auth.log — failed login, admin</div>
+          <div class="pline"></div>
+          <div class="plog">08:10:09 auth.log — failed login, admin</div>
+          <div class="pline"></div>
+          <div class="plog">08:10:15 auth.log — login success, admin</div>
+          <div class="pline"></div>
+          <div class="plog">08:10:16 vpn.log — session established</div>
+          <div class="pline"></div>
+          <div class="palert">ALERT</div>
+        </div>
+        <p class="pipeline-caption">None of these four lines is an incident on its own. Same source IP, same account, four failures inside 15 seconds, then a successful login and a new VPN session — that pattern is the incident, and it only exists once a SIEM stitches the lines together.</p>
+      </div>
+
+      <div class="defcard">
+        <div class="defbox">
+          <h3><span class="dot" style="background:var(--amber)"></span>A single log entry</h3>
+          <p>Tells you one fact about one moment: a login failed, a port was allowed, a file was written. Answers "what happened here."</p>
+        </div>
+        <div class="defbox">
+          <h3><span class="dot" style="background:var(--teal)"></span>Correlated logs</h3>
+          <p>Chain facts across sources by shared IP, user, host, or timestamp. Answer the harder question: "what happened, and should anyone worry."</p>
+        </div>
+      </div>
+
+      <div class="principles">
+        <h3>What a correlation engine is watching for</h3>
+        <ul class="plist">
+          <li>The same identifier — IP, user, or host — reappearing across unrelated logs</li>
+          <li>A tight time window between otherwise ordinary events</li>
+          <li>An escalation in outcome: failure, then success, then action</li>
+          <li>A quantity threshold — one modified file is routine, a thousand is not</li>
+          <li>A process or connection appearing somewhere it has no reason to be</li>
+          <li>A parent–child relationship that doesn't belong — a document opening a shell</li>
+        </ul>
+      </div>
+
+      <p style="font-size:13.5px; color:var(--tx-2); margin-top:34px;">Ten worked cases follow — brute force through lateral movement — each with the raw logs, the correlation chain a SIEM would build from them, and the conclusion that chain supports.</p>
+    </section>
+
+    <div id="caseContainer"></div>
+
+  </main>
+</div>
+
+<script>
+const cases = [
+  {
+    title: "Brute force attack",
+    what: "An attacker repeatedly tries different passwords against a single account until one works.",
+    logs: [
+      { title: "VPN / authentication log", lines: [
+        "08:10:01  user: admin  source: 185.22.10.50  status: failed login",
+        "08:10:05  user: admin  source: 185.22.10.50  status: failed login",
+        "08:10:09  user: admin  source: 185.22.10.50  status: failed login",
+        "08:10:15  user: admin  source: 185.22.10.50  status: successful login" ] }
+    ],
+    flow: ["Same source IP repeats", "Multiple failed logins", "All within a short time period", "Followed by a successful login"],
+    conclusion: "Brute-force attack followed by successful authentication — likely account compromise.",
+    indicators: ["Same source IP", "Same username", "Many failures in sequence", "Short time window", "Success immediately after failures"]
+  },
+  {
+    title: "Successful account compromise",
+    what: "The natural extension of a brute force: once the attacker is in, the account starts doing things the real user wouldn't.",
+    logs: [
+      { title: "Authentication log", lines: ["10:15  user: john  source: 185.22.10.50  status: successful login"] },
+      { title: "VPN log", lines: ["10:16  user: john  vpn connection: established  source: 185.22.10.50"] },
+      { title: "Endpoint log", lines: ["10:18  user: john  process: powershell.exe"] }
+    ],
+    flow: ["Failed logins precede this window", "Successful login", "VPN connection established", "Suspicious PowerShell execution"],
+    conclusion: "The account may be compromised and is now being operated by an attacker, not the account owner.",
+    indicators: null
+  },
+  {
+    title: "SSH brute force attack",
+    what: "The same brute-force pattern, aimed at a Linux server with SSH exposed to the internet.",
+    logs: [
+      { title: "Firewall log", lines: ["source: 45.77.22.10  destination: 10.0.1.10  port: 22  action: allowed"] },
+      { title: "Linux authentication log", lines: [
+        "failed password for root  from 45.77.22.10",
+        "failed password for root  from 45.77.22.10",
+        "failed password for root  from 45.77.22.10",
+        "accepted password for root  from 45.77.22.10" ] }
+    ],
+    flow: ["Connection from an internet-facing IP", "Inbound on port 22", "Repeated SSH authentication failures", "Successful root login"],
+    conclusion: "Likely SSH brute-force attack that ended in a successful compromise of the root account.",
+    indicators: null
+  },
+  {
+    title: "Privilege escalation",
+    what: "The attacker starts with an ordinary user account and works to obtain administrator or root privileges on the host.",
+    logs: [
+      { title: "Authentication log", lines: ["user: alice  login: successful"] },
+      { title: "Linux sudo log", lines: ["alice executed: sudo su -"] },
+      { title: "Security log", lines: ["user: alice  privilege: root"] }
+    ],
+    flow: ["Normal user login", "sudo execution", "Root privilege obtained"],
+    conclusion: "Possible privilege escalation. A SIEM rule for this pattern typically fires as: \u201cnormal user obtained root privileges.\u201d",
+    indicators: null
+  },
+  {
+    title: "PowerShell attack",
+    what: "Once inside a Windows host, attackers frequently reach for PowerShell — especially when it's launched by an application that has no reason to start a shell.",
+    logs: [
+      { title: "Windows authentication log", lines: ["user: john  login: successful  source: 10.10.20.15"] },
+      { title: "PowerShell log", lines: ["user: john  process: powershell.exe", "command: powershell -enc <encoded_command>"] },
+      { title: "Endpoint log", lines: ["parent process: winword.exe", "child process: powershell.exe"] }
+    ],
+    flow: ["User login", "Microsoft Word starts", "Word launches PowerShell", "Command is base64-encoded"],
+    conclusion: "This combination is highly suspicious and consistent with malicious script execution via a macro-enabled document.",
+    indicators: null
+  },
+  {
+    title: "Web application attack",
+    what: "An attacker hammers a login endpoint with credential guesses until the application lets one through.",
+    logs: [
+      { title: "Firewall / WAF log", lines: ["source: 103.20.50.10  destination: web server  request: /login  action: allowed"] },
+      { title: "Web server log", lines: [
+        "GET /login  ip: 103.20.50.10  status: 401",
+        "POST /login  status: 401",
+        "POST /login  status: 401",
+        "POST /login  status: 200" ] },
+      { title: "Application log", lines: ["user authentication successful  username: admin"] }
+    ],
+    flow: ["Repeated login attempts", "Multiple HTTP 401 responses", "One HTTP 200 response", "Admin authentication successful"],
+    conclusion: "Possible web application brute-force attack against the admin account.",
+    indicators: null
+  },
+  {
+    title: "SQL injection",
+    what: "An attacker sends crafted SQL syntax through a web form or URL parameter, hoping the application passes it straight to the database.",
+    logs: [
+      { title: "WAF log", lines: ["source: 103.50.20.10", "request: /login?id=1' OR '1'='1", "waf: SQL injection pattern detected"] },
+      { title: "Web server log", lines: ["GET /login?id=1'%20OR%20'1'='1  status: 500"] },
+      { title: "Database log", lines: ["SELECT * FROM users WHERE id='1' OR '1'='1';"] }
+    ],
+    flow: ["Malicious HTTP request sent", "WAF flags the SQL pattern", "Web application processes the request anyway", "Database receives the injected query"],
+    conclusion: "Possible SQL injection attack against the login endpoint.",
+    indicators: null
+  },
+  {
+    title: "Data exfiltration",
+    what: "The host is already compromised — this is the attacker packaging up sensitive files and moving them out.",
+    logs: [
+      { title: "Endpoint log", lines: ["process: powershell.exe  user: compromised_user", "file: C:\\Finance\\customer_data.zip"] },
+      { title: "File access log", lines: ["user: compromised_user  accessed: customer_data.zip"] },
+      { title: "Firewall log", lines: ["destination: 185.50.20.10  port: 443  bytes sent: 850 MB"] },
+      { title: "Proxy log", lines: ["https upload  destination: unknown-domain.com  data: 850 MB"] }
+    ],
+    flow: ["Sensitive file accessed", "File compressed into an archive", "Large outbound connection opens", "Data lands at an external destination"],
+    conclusion: "Possible data exfiltration of customer records to an unrecognized external domain.",
+    indicators: null
+  },
+  {
+    title: "Malware / ransomware",
+    what: "A process nobody launched starts touching an unusual number of files, then reaches out to the internet.",
+    logs: [
+      { title: "Endpoint log", lines: ["process: malware.exe  parent: powershell.exe"] },
+      { title: "Windows security log", lines: ["new process created  user: SYSTEM"] },
+      { title: "File system log", lines: ["1000+ files modified"] },
+      { title: "Network log", lines: ["outbound connection: 10.10.10.20 \u2192 185.50.30.20"] }
+    ],
+    flow: ["Suspicious process spawned by PowerShell", "Large number of files modified", "Outbound connection to an external host", "Consistent with active ransomware behavior"],
+    conclusion: "Possible ransomware or malware infection in progress.",
+    indicators: null,
+    note: "The scale is what separates noise from signal here: one file modification is normal background activity. Thousands of modifications, paired with a suspicious parent process and an outbound connection, is a different picture entirely."
+  },
+  {
+    title: "Lateral movement",
+    what: "The attacker compromises one machine, then uses the credentials or access gained there to reach further into the network.",
+    logs: [
+      { title: "Authentication log", lines: [
+        "user: administrator  source: PC-01  destination: SERVER-01  login: successful",
+        "user: administrator  source: SERVER-01  destination: SERVER-02  login: successful" ] },
+      { title: "Network log", lines: ["PC-01 \u2192 SERVER-01  port: 445", "SERVER-01 \u2192 SERVER-02  port: 445"] }
+    ],
+    flow: ["PC-01 compromised", "Administrator credentials reused", "SERVER-01 accessed over SMB", "SERVER-02 accessed from SERVER-01"],
+    conclusion: "Possible lateral movement across the internal network using compromised administrator credentials.",
+    indicators: null
+  }
+];
+
+const navlist = document.getElementById('navlist');
+const container = document.getElementById('caseContainer');
+
+const introLi = document.createElement('li');
+introLi.innerHTML = `<button data-target="intro" class="active"><span class="idx">·</span>Overview</button>`;
+navlist.appendChild(introLi);
+
+const sepLi = document.createElement('li');
+sepLi.innerHTML = `<div class="sep">Case files</div>`;
+navlist.appendChild(sepLi);
+
+cases.forEach((c, i) => {
+  const num = String(i + 1).padStart(2, '0');
+  const li = document.createElement('li');
+  li.innerHTML = `<button data-target="case-${i}"><span class="idx">${num}</span>${c.title}</button>`;
+  navlist.appendChild(li);
+
+  const sec = document.createElement('section');
+  sec.className = 'case';
+  sec.id = `case-${i}`;
+
+  const logsHtml = c.logs.map(l => `
+    <div class="logblock">
+      <div class="lb-title">${l.title}</div>
+      <pre>${l.lines.join('\n')}</pre>
+    </div>`).join('');
+
+  const flowHtml = c.flow.map((f, fi) => `
+    <div class="fstep ${fi === c.flow.length - 1 ? 'final' : ''}">
+      <div class="fdot">${fi + 1}</div>
+      <div class="ftext">${f}</div>
+    </div>`).join('');
+
+  const indicatorsHtml = c.indicators ? `
+    <p class="section-label">Key indicators</p>
+    <div class="indicators">${c.indicators.map(ind => `<div class="ind">${ind}</div>`).join('')}</div>` : '';
+
+  const noteHtml = c.note ? `<p class="note">${c.note}</p>` : '';
+
+  const prevDisabled = i === 0 ? 'disabled' : '';
+  const nextLabel = i === cases.length - 1 ? '' : (cases[i+1] ? cases[i+1].title : '');
+
+  sec.innerHTML = `
+    <div class="case-head">
+      <span class="case-num">CASE ${num}</span>
+      <h2>${c.title}</h2>
+    </div>
+    <p class="case-what">${c.what}</p>
+
+    <p class="section-label">Logs involved</p>
+    <div class="logs">${logsHtml}</div>
+
+    <p class="section-label">Correlation chain</p>
+    <div class="flow">${flowHtml}</div>
+
+    <div class="conclusion">
+      <p class="cl-label">Conclusion</p>
+      <p>${c.conclusion}</p>
+    </div>
+    ${noteHtml}
+    ${indicatorsHtml}
+
+    <div class="case-nav">
+      <button data-target="${i === 0 ? 'intro' : 'case-' + (i-1)}" ${prevDisabled}>\u2190 ${i === 0 ? '' : cases[i-1].title}</button>
+      <button data-target="${i === cases.length - 1 ? '' : 'case-' + (i+1)}" ${i === cases.length - 1 ? 'disabled' : ''}>${nextLabel} \u2192</button>
+    </div>
+  `;
+  container.appendChild(sec);
+});
+
+function showSection(target) {
+  document.querySelectorAll('.case').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(target);
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.navlist button').forEach(b => b.classList.toggle('active', b.dataset.target === target));
+  document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-target]');
+  if (btn && btn.dataset.target) showSection(btn.dataset.target);
+});
+</script>
+</body>
+</html>
